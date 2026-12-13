@@ -1,0 +1,14 @@
+{
+    "url": "https://github.com/giaf/hpipm/archive/refs/tags/0.1.4.zip",
+    "integrity": "sha256-qxe0a1HYRi752xm6jivKeHAPUcLwtaG3OF3/neRv3hg=",
+    "strip_prefix": "hpipm-0.1.4",
+    "overlay": {
+        "BUILD.bazel": "sha256-ivOGu73unndpp0yAhskIMIElYpypQ1OGAh7NwxXMxM8=",
+        "MODULE.bazel": "sha256-w++NcMWDq/qlms79K2oID4XbvtQ46WbhgL/2qhcazMI=",
+        "bcr_test/BUILD.bazel": "sha256-iiRjooE+y5VGI636MazbCKZsQbudyer1wottJl1lmAo=",
+        "bcr_test/MODULE.bazel": "sha256-yBEQREqlDkaUoxVe1fM68Ewf+0ttRCAwR9c8XYbmcWk=",
+        "bcr_test/hpipm_cpp_test.cc": "sha256-tVbJq3/rlDyhxAzueOFod2puQwBaV3En9f5pQ3tXmZM=",
+        "bcr_test/hpipm_smoke_test.c": "sha256-Xv+Nw5OSUU3INpoeRjKCGghjky1YSuo5lLv8yLQ3R44=",
+        "hpipm_config.bzl": "sha256-WSvpx4djOy9S/NBuzs6+vxtA+MTLgxX1GAK4560Im9k="
+    }
+}

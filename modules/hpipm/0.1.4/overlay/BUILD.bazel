@@ -1,0 +1,351 @@
+"""Bazel BUILD overlay for HPIPM 0.1.4."""
+
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "string_flag")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load(":hpipm_config.bzl", "hpipm_target_header")
+
+package(default_visibility = ["//visibility:private"])
+
+exports_files(["LICENSE.txt"])
+
+# ---------------------------------------------------------------------------
+# Public build settings
+# ---------------------------------------------------------------------------
+
+string_flag(
+    name = "target",
+    build_setting_default = "AUTO",
+    values = [
+        "AUTO",
+        "AVX512",
+        "AVX",
+        "GENERIC",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+bool_flag(
+    name = "runtime_checks",
+    build_setting_default = True,
+    visibility = ["//visibility:public"],
+)
+
+# ---------------------------------------------------------------------------
+# Effective target resolution (AUTO derives from @blasfeo's effective ISA)
+# ---------------------------------------------------------------------------
+
+config_setting(
+    name = "_flag_auto",
+    flag_values = {":target": "AUTO"},
+)
+
+config_setting(
+    name = "_flag_avx512",
+    flag_values = {":target": "AVX512"},
+)
+
+config_setting(
+    name = "_flag_avx",
+    flag_values = {":target": "AVX"},
+)
+
+config_setting(
+    name = "_flag_generic",
+    flag_values = {":target": "GENERIC"},
+)
+
+config_setting(
+    name = "_runtime_checks_enabled",
+    flag_values = {":runtime_checks": "true"},
+)
+
+# Non-AVX512 AVX targets in @blasfeo (mutually exclusive with @blasfeo//:isa_avx512).
+selects.config_setting_group(
+    name = "_blasfeo_avx_non_avx512",
+    match_any = [
+        "@blasfeo//:effective_target_x64_intel_haswell",
+        "@blasfeo//:effective_target_x64_intel_sandy_bridge",
+        "@blasfeo//:effective_target_x64_amd_bulldozer",
+    ],
+)
+
+selects.config_setting_group(
+    name = "_blasfeo_non_avx",
+    match_any = [
+        "@blasfeo//:effective_target_x64_intel_core",
+        "@blasfeo//:effective_target_generic",
+        "@blasfeo//:isa_neon",
+    ],
+)
+
+selects.config_setting_group(
+    name = "_auto_avx512",
+    match_all = [
+        ":_flag_auto",
+        "@blasfeo//:isa_avx512",
+    ],
+)
+
+selects.config_setting_group(
+    name = "_auto_avx",
+    match_all = [
+        ":_flag_auto",
+        ":_blasfeo_avx_non_avx512",
+    ],
+)
+
+selects.config_setting_group(
+    name = "_auto_generic",
+    match_all = [
+        ":_flag_auto",
+        ":_blasfeo_non_avx",
+    ],
+)
+
+selects.config_setting_group(
+    name = "effective_target_avx512",
+    match_any = [
+        ":_flag_avx512",
+        ":_auto_avx512",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+selects.config_setting_group(
+    name = "effective_target_avx",
+    match_any = [
+        ":_flag_avx",
+        ":_auto_avx",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+selects.config_setting_group(
+    name = "effective_target_generic",
+    match_any = [
+        ":_flag_generic",
+        ":_auto_generic",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+selects.config_setting_group(
+    name = "_effective_x86_simd",
+    match_any = [
+        ":effective_target_avx512",
+        ":effective_target_avx",
+    ],
+)
+
+selects.config_setting_group(
+    name = "_msvc_x86_simd",
+    match_all = [
+        "@rules_cc//cc/compiler:msvc-cl",
+        ":_effective_x86_simd",
+    ],
+)
+
+# ---------------------------------------------------------------------------
+# Generated target header (matching upstream Makefile)
+# ---------------------------------------------------------------------------
+
+hpipm_target_header(
+    name = "hpipm_target_h",
+    out = "include/hpipm_target.h",
+    effective_target = select({
+        ":effective_target_avx512": "AVX512",
+        ":effective_target_avx": "AVX",
+        "//conditions:default": "GENERIC",
+    }),
+)
+
+# ---------------------------------------------------------------------------
+# Main library target
+# ---------------------------------------------------------------------------
+
+cc_library(
+    name = "hpipm",
+    srcs = [
+        "auxiliary/aux_mem.c",
+        "auxiliary/aux_string.c",
+        "auxiliary/timing.c",
+        "cond/d_cast_qcqp.c",
+        "cond/d_cond.c",
+        "cond/d_cond_aux.c",
+        "cond/d_cond_qcqp.c",
+        "cond/d_part_cond.c",
+        "cond/d_part_cond_qcqp.c",
+        "cond/s_cast_qcqp.c",
+        "cond/s_cond.c",
+        "cond/s_cond_aux.c",
+        "cond/s_cond_qcqp.c",
+        "cond/s_part_cond.c",
+        "cond/s_part_cond_qcqp.c",
+        "dense_qp/d_dense_qcqp.c",
+        "dense_qp/d_dense_qcqp_dim.c",
+        "dense_qp/d_dense_qcqp_ipm.c",
+        "dense_qp/d_dense_qcqp_res.c",
+        "dense_qp/d_dense_qcqp_sol.c",
+        "dense_qp/d_dense_qcqp_utils.c",
+        "dense_qp/d_dense_qp.c",
+        "dense_qp/d_dense_qp_dim.c",
+        "dense_qp/d_dense_qp_ipm.c",
+        "dense_qp/d_dense_qp_kkt.c",
+        "dense_qp/d_dense_qp_res.c",
+        "dense_qp/d_dense_qp_seed.c",
+        "dense_qp/d_dense_qp_sol.c",
+        "dense_qp/d_dense_qp_utils.c",
+        "dense_qp/s_dense_qcqp.c",
+        "dense_qp/s_dense_qcqp_dim.c",
+        "dense_qp/s_dense_qcqp_ipm.c",
+        "dense_qp/s_dense_qcqp_res.c",
+        "dense_qp/s_dense_qcqp_sol.c",
+        "dense_qp/s_dense_qcqp_utils.c",
+        "dense_qp/s_dense_qp.c",
+        "dense_qp/s_dense_qp_dim.c",
+        "dense_qp/s_dense_qp_ipm.c",
+        "dense_qp/s_dense_qp_kkt.c",
+        "dense_qp/s_dense_qp_res.c",
+        "dense_qp/s_dense_qp_seed.c",
+        "dense_qp/s_dense_qp_sol.c",
+        "dense_qp/s_dense_qp_utils.c",
+        "interfaces/c/d_ocp_qp_solver.c",
+        "ipm_core/d_core_qp_ipm.c",
+        "ipm_core/s_core_qp_ipm.c",
+        "ocp_qp/d_ocp_qcqp.c",
+        "ocp_qp/d_ocp_qcqp_dim.c",
+        "ocp_qp/d_ocp_qcqp_ipm.c",
+        "ocp_qp/d_ocp_qcqp_red.c",
+        "ocp_qp/d_ocp_qcqp_res.c",
+        "ocp_qp/d_ocp_qcqp_sol.c",
+        "ocp_qp/d_ocp_qcqp_utils.c",
+        "ocp_qp/d_ocp_qp.c",
+        "ocp_qp/d_ocp_qp_dim.c",
+        "ocp_qp/d_ocp_qp_ipm.c",
+        "ocp_qp/d_ocp_qp_kkt.c",
+        "ocp_qp/d_ocp_qp_red.c",
+        "ocp_qp/d_ocp_qp_res.c",
+        "ocp_qp/d_ocp_qp_seed.c",
+        "ocp_qp/d_ocp_qp_sol.c",
+        "ocp_qp/d_ocp_qp_utils.c",
+        "ocp_qp/s_ocp_qcqp.c",
+        "ocp_qp/s_ocp_qcqp_dim.c",
+        "ocp_qp/s_ocp_qcqp_ipm.c",
+        "ocp_qp/s_ocp_qcqp_red.c",
+        "ocp_qp/s_ocp_qcqp_res.c",
+        "ocp_qp/s_ocp_qcqp_sol.c",
+        "ocp_qp/s_ocp_qcqp_utils.c",
+        "ocp_qp/s_ocp_qp.c",
+        "ocp_qp/s_ocp_qp_dim.c",
+        "ocp_qp/s_ocp_qp_ipm.c",
+        "ocp_qp/s_ocp_qp_kkt.c",
+        "ocp_qp/s_ocp_qp_red.c",
+        "ocp_qp/s_ocp_qp_res.c",
+        "ocp_qp/s_ocp_qp_seed.c",
+        "ocp_qp/s_ocp_qp_sol.c",
+        "ocp_qp/s_ocp_qp_utils.c",
+        "sim_core/d_sim_erk.c",
+        "sim_core/d_sim_rk.c",
+        "sim_core/s_sim_erk.c",
+        "sim_core/s_sim_rk.c",
+        "tree_ocp_qp/d_tree_ocp_qcqp.c",
+        "tree_ocp_qp/d_tree_ocp_qcqp_dim.c",
+        "tree_ocp_qp/d_tree_ocp_qcqp_ipm.c",
+        "tree_ocp_qp/d_tree_ocp_qcqp_res.c",
+        "tree_ocp_qp/d_tree_ocp_qcqp_sol.c",
+        "tree_ocp_qp/d_tree_ocp_qcqp_utils.c",
+        "tree_ocp_qp/d_tree_ocp_qp.c",
+        "tree_ocp_qp/d_tree_ocp_qp_dim.c",
+        "tree_ocp_qp/d_tree_ocp_qp_ipm.c",
+        "tree_ocp_qp/d_tree_ocp_qp_kkt.c",
+        "tree_ocp_qp/d_tree_ocp_qp_res.c",
+        "tree_ocp_qp/d_tree_ocp_qp_sol.c",
+        "tree_ocp_qp/d_tree_ocp_qp_utils.c",
+        "tree_ocp_qp/s_tree_ocp_qcqp.c",
+        "tree_ocp_qp/s_tree_ocp_qcqp_dim.c",
+        "tree_ocp_qp/s_tree_ocp_qcqp_ipm.c",
+        "tree_ocp_qp/s_tree_ocp_qcqp_res.c",
+        "tree_ocp_qp/s_tree_ocp_qcqp_sol.c",
+        "tree_ocp_qp/s_tree_ocp_qcqp_utils.c",
+        "tree_ocp_qp/s_tree_ocp_qp.c",
+        "tree_ocp_qp/s_tree_ocp_qp_dim.c",
+        "tree_ocp_qp/s_tree_ocp_qp_ipm.c",
+        "tree_ocp_qp/s_tree_ocp_qp_kkt.c",
+        "tree_ocp_qp/s_tree_ocp_qp_res.c",
+        "tree_ocp_qp/s_tree_ocp_qp_sol.c",
+        "tree_ocp_qp/s_tree_ocp_qp_utils.c",
+        "tree_ocp_qp/scenario_tree.c",
+    ] + select({
+        ":effective_target_avx512": [
+            "ipm_core/d_core_qp_ipm_aux_avx512.c",
+            "ipm_core/s_core_qp_ipm_aux_avx512.c",
+        ],
+        ":effective_target_avx": [
+            "ipm_core/d_core_qp_ipm_aux_avx.c",
+            "ipm_core/s_core_qp_ipm_aux_avx.c",
+        ],
+        "//conditions:default": [
+            "ipm_core/d_core_qp_ipm_aux.c",
+            "ipm_core/s_core_qp_ipm_aux.c",
+        ],
+    }),
+    hdrs = glob(["include/*.h"]) + [":hpipm_target_h"],
+    conlyopts = select({
+        "@rules_cc//cc/compiler:msvc-cl": [],
+        "//conditions:default": ["-std=c99"],
+    }),
+    copts = select({
+        "@rules_cc//cc/compiler:msvc-cl": [],
+        "//conditions:default": [
+            "-Wno-comment",
+            "-Wno-misleading-indentation",
+            "-Wno-parentheses",
+            "-Wno-unused-but-set-variable",
+            "-Wno-unused-function",
+            "-Wno-unused-label",
+            "-Wno-unused-variable",
+        ],
+    }) + select({
+        ":effective_target_avx512": [
+            "-m64",
+            "-mavx512f",
+            "-mavx512vl",
+            "-mavx512dq",
+            "-mfma",
+        ],
+        ":effective_target_avx": [
+            "-m64",
+            "-mavx",
+        ],
+        "//conditions:default": [],
+    }),
+    includes = ["include"],
+    linkopts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-lm"],
+    }),
+    local_defines = [
+        "USE_C99_MATH",
+    ] + select({
+        ":effective_target_avx512": ["TARGET_AVX512"],
+        ":effective_target_avx": ["TARGET_AVX"],
+        "//conditions:default": ["TARGET_GENERIC"],
+    }) + select({
+        ":_runtime_checks_enabled": ["RUNTIME_CHECKS"],
+        "//conditions:default": [],
+    }) + select({
+        "@blasfeo//:ext_dep_enabled": ["EXT_DEP"],
+        "//conditions:default": [],
+    }),
+    target_compatible_with = select({
+        ":_effective_x86_simd": ["@platforms//cpu:x86_64"],
+        "//conditions:default": [],
+    }) + select({
+        ":_msvc_x86_simd": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
+    textual_hdrs = glob(["**/x_*.c"]),
+    visibility = ["//visibility:public"],
+    deps = ["@blasfeo"],
+)

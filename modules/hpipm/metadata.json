@@ -1,0 +1,18 @@
+{
+    "homepage": "https://github.com/giaf/hpipm",
+    "maintainers": [
+        {
+            "email": "nielsvanduijkeren@gmail.com",
+            "github": "nielsvd",
+            "github_user_id": 11959015,
+            "name": "Niels van Duijkeren"
+        }
+    ],
+    "repository": [
+        "github:giaf/hpipm"
+    ],
+    "versions": [
+        "0.1.4"
+    ],
+    "yanked_versions": {}
+}
